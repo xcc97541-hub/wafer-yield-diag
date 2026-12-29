@@ -1,0 +1,241 @@
+{
+  "source_model": "coord_resnet",
+  "total_test_wafers": 25944,
+  "total_errors": 521,
+  "error_rate": 0.02008,
+  "top_confusion_pairs": [
+    {
+      "true_class": "none",
+      "pred_class": "Edge-Loc",
+      "count": 94
+    },
+    {
+      "true_class": "none",
+      "pred_class": "Loc",
+      "count": 63
+    },
+    {
+      "true_class": "Edge-Loc",
+      "pred_class": "none",
+      "count": 45
+    },
+    {
+      "true_class": "Loc",
+      "pred_class": "none",
+      "count": 43
+    },
+    {
+      "true_class": "Scratch",
+      "pred_class": "none",
+      "count": 34
+    },
+    {
+      "true_class": "none",
+      "pred_class": "Scratch",
+      "count": 30
+    },
+    {
+      "true_class": "none",
+      "pred_class": "Center",
+      "count": 27
+    },
+    {
+      "true_class": "Loc",
+      "pred_class": "Edge-Loc",
+      "count": 25
+    },
+    {
+      "true_class": "Center",
+      "pred_class": "none",
+      "count": 18
+    },
+    {
+      "true_class": "Edge-Ring",
+      "pred_class": "Edge-Loc",
+      "count": 16
+    },
+    {
+      "true_class": "Loc",
+      "pred_class": "Scratch",
+      "count": 13
+    },
+    {
+      "true_class": "none",
+      "pred_class": "Edge-Ring",
+      "count": 12
+    },
+    {
+      "true_class": "Loc",
+      "pred_class": "Center",
+      "count": 12
+    },
+    {
+      "true_class": "Edge-Loc",
+      "pred_class": "Edge-Ring",
+      "count": 8
+    },
+    {
+      "true_class": "Loc",
+      "pred_class": "Donut",
+      "count": 7
+    }
+  ],
+  "selected_cases": [
+    {
+      "wafer_id": 5954,
+      "lot_name": "lot240",
+      "wafer_index": 7,
+      "map_h": 26,
+      "map_w": 26,
+      "n_valid_dies": 533,
+      "n_fail_dies": 107,
+      "fail_rate": 0.200750470161438,
+      "true_class": "Center",
+      "pred_class": "Loc",
+      "confidence": 0.7943516969680786
+    },
+    {
+      "wafer_id": 70149,
+      "lot_name": "lot5259",
+      "wafer_index": 5,
+      "map_h": 33,
+      "map_w": 33,
+      "n_valid_dies": 846,
+      "n_fail_dies": 196,
+      "fail_rate": 0.23167848587036133,
+      "true_class": "Loc",
+      "pred_class": "Edge-Loc",
+      "confidence": 0.829537570476532
+    },
+    {
+      "wafer_id": 276162,
+      "lot_name": "lot16991",
+      "wafer_index": 7,
+      "map_h": 41,
+      "map_w": 42,
+      "n_valid_dies": 1334,
+      "n_fail_dies": 635,
+      "fail_rate": 0.4760119915008545,
+      "true_class": "Edge-Loc",
+      "pred_class": "Random",
+      "confidence": 0.9031327962875366
+    },
+    {
+      "wafer_id": 278607,
+      "lot_name": "lot17106",
+      "wafer_index": 24,
+      "map_h": 41,
+      "map_w": 42,
+      "n_valid_dies": 1334,
+      "n_fail_dies": 247,
+      "fail_rate": 0.1851574182510376,
+      "true_class": "Loc",
+      "pred_class": "Donut",
+      "confidence": 0.8245922923088074
+    },
+    {
+      "wafer_id": 329783,
+      "lot_name": "lot19862",
+      "wafer_index": 23,
+      "map_h": 107,
+      "map_w": 150,
+      "n_valid_dies": 12662,
+      "n_fail_dies": 3518,
+      "fail_rate": 0.27783921360969543,
+      "true_class": "Random",
+      "pred_class": "Loc",
+      "confidence": 0.8453065156936646
+    },
+    {
+      "wafer_id": 414449,
+      "lot_name": "lot24641",
+      "wafer_index": 18,
+      "map_h": 52,
+      "map_w": 51,
+      "n_valid_dies": 2071,
+      "n_fail_dies": 111,
+      "fail_rate": 0.05359729751944542,
+      "true_class": "Donut",
+      "pred_class": "Scratch",
+      "confidence": 0.928357720375061
+    },
+    {
+      "wafer_id": 694172,
+      "lot_name": "lot42787",
+      "wafer_index": 24,
+      "map_h": 38,
+      "map_w": 38,
+      "n_valid_dies": 1138,
+      "n_fail_dies": 322,
+      "fail_rate": 0.28295254707336426,
+      "true_class": "Random",
+      "pred_class": "Edge-Loc",
+      "confidence": 0.9539902806282043
+    },
+    {
+      "wafer_id": 721295,
+      "lot_name": "lot43882",
+      "wafer_index": 5,
+      "map_h": 25,
+      "map_w": 26,
+      "n_valid_dies": 518,
+      "n_fail_dies": 97,
+      "fail_rate": 0.18725869059562683,
+      "true_class": "Edge-Loc",
+      "pred_class": "Loc",
+      "confidence": 0.8245961666107178
+    },
+    {
+      "wafer_id": 757634,
+      "lot_name": "lot45352",
+      "wafer_index": 20,
+      "map_h": 39,
+      "map_w": 37,
+      "n_valid_dies": 1109,
+      "n_fail_dies": 377,
+      "fail_rate": 0.33994588255882263,
+      "true_class": "Random",
+      "pred_class": "Edge-Loc",
+      "confidence": 0.8394961357116699
+    },
+    {
+      "wafer_id": 775400,
+      "lot_name": "lot46077",
+      "wafer_index": 7,
+      "map_h": 41,
+      "map_w": 45,
+      "n_valid_dies": 1442,
+      "n_fail_dies": 415,
+      "fail_rate": 0.28779473900794983,
+      "true_class": "Random",
+      "pred_class": "Edge-Loc",
+      "confidence": 0.8008094429969788
+    },
+    {
+      "wafer_id": 789973,
+      "lot_name": "lot46668",
+      "wafer_index": 10,
+      "map_h": 51,
+      "map_w": 30,
+      "n_valid_dies": 1187,
+      "n_fail_dies": 88,
+      "fail_rate": 0.07413648068904877,
+      "true_class": "Loc",
+      "pred_class": "Scratch",
+      "confidence": 0.8840851783752441
+    },
+    {
+      "wafer_id": 796763,
+      "lot_name": "lot46944",
+      "wafer_index": 5,
+      "map_h": 29,
+      "map_w": 26,
+      "n_valid_dies": 562,
+      "n_fail_dies": 97,
+      "fail_rate": 0.17259787023067474,
+      "true_class": "Edge-Ring",
+      "pred_class": "Edge-Loc",
+      "confidence": 0.8501817584037781
+    }
+  ]
+}

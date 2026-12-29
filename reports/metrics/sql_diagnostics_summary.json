@@ -1,0 +1,12 @@
+{
+  "lot_summary_rows": 500,
+  "lot_critical_count": 500,
+  "spc_alerts_rows": 300,
+  "spc_3sigma_count": 181,
+  "foup_slots_analyzed": 25,
+  "foup_worst_slot": 25,
+  "foup_best_slot": 19,
+  "pareto_rows": 9,
+  "unlabeled_flagged_lots": 200,
+  "unlabeled_immediate_hold": 200
+}

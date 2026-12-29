@@ -1,0 +1,200 @@
+{
+  "elapsed_seconds": 83.33,
+  "config": {
+    "dataset": {
+      "name": "WM-811K",
+      "hf_repo_id": "lslattery/wafer-defect-detection",
+      "hf_filename": "LSWMD.pkl",
+      "kaggle_handle": "qingyi/wm811k-wafer-map",
+      "raw_dir": "data/raw",
+      "processed_dir": "data/processed"
+    },
+    "cleaning": {
+      "min_valid_dies": 1,
+      "min_side_px": 5,
+      "canonical_classes": [
+        "Center",
+        "Donut",
+        "Edge-Loc",
+        "Edge-Ring",
+        "Loc",
+        "Near-full",
+        "Random",
+        "Scratch",
+        "none"
+      ]
+    },
+    "split": {
+      "seed": 42,
+      "train_ratio": 0.7,
+      "val_ratio": 0.15,
+      "test_ratio": 0.15,
+      "min_fail_for_hash_grouping": 3
+    },
+    "preprocess": {
+      "target_size": 64,
+      "noise_levels": [
+        0.0,
+        0.05,
+        0.1,
+        0.2
+      ]
+    },
+    "reports": {
+      "metrics_dir": "reports/metrics",
+      "figures_dir": "reports/figures"
+    }
+  },
+  "audit": {
+    "total_wafers": 811457,
+    "unique_lots_total": 46293,
+    "labeled_wafers_raw": 172950,
+    "labeled_wafers_clean": 172948,
+    "unlabeled_wafers": 638507,
+    "defect_wafers_clean": 25519,
+    "none_wafers_clean": 147429,
+    "degenerate_wafers_total": 2,
+    "degenerate_wafers_labeled": 2,
+    "invalid_pixel_value_wafers": 0,
+    "die_size_mismatch_wafers": 0,
+    "unique_resolutions_labeled": 344,
+    "class_counts_clean": {
+      "Center": 4294,
+      "Donut": 555,
+      "Edge-Loc": 5189,
+      "Edge-Ring": 9680,
+      "Loc": 3593,
+      "Near-full": 149,
+      "Random": 866,
+      "Scratch": 1193,
+      "none": 147429
+    },
+    "imbalance_ratio_none_to_rarest": 989.46,
+    "duplicate_audit": {
+      "labeled_total_exact_dups": 3252,
+      "defect_total_exact_dups": 94,
+      "defect_nfail_ge3_exact_dups": 91,
+      "defect_nfail_ge3_cross_lot_dup_hashes": 91,
+      "defect_nfail_ge3_cross_lot_dup_wafers": 182
+    },
+    "orig_split_leakage_audit": {
+      "orig_train_wafers": 54354,
+      "orig_test_wafers": 118594,
+      "shared_lot_names": 0,
+      "shared_nontrivial_defect_hashes": 91
+    }
+  },
+  "splits": {
+    "n_leak_groups": 10671,
+    "split_grouped": {
+      "split_col": "split_grouped",
+      "split_sizes": {
+        "train": 121057,
+        "val": 25947,
+        "test": 25944
+      },
+      "lot_overlaps": {
+        "train_vs_val": 0,
+        "train_vs_test": 0,
+        "val_vs_test": 0
+      },
+      "nontrivial_defect_hash_overlaps": {
+        "train_vs_val": 0,
+        "train_vs_test": 0,
+        "val_vs_test": 0
+      },
+      "total_lot_leak_pairs": 0,
+      "total_defect_hash_leak_pairs": 0,
+      "class_distribution": {
+        "train": {
+          "Center": 3005,
+          "Donut": 388,
+          "Edge-Loc": 3631,
+          "Edge-Ring": 6774,
+          "Loc": 2514,
+          "Near-full": 103,
+          "Random": 606,
+          "Scratch": 835,
+          "none": 103201
+        },
+        "val": {
+          "Center": 645,
+          "Donut": 84,
+          "Edge-Loc": 779,
+          "Edge-Ring": 1453,
+          "Loc": 540,
+          "Near-full": 23,
+          "Random": 130,
+          "Scratch": 179,
+          "none": 22114
+        },
+        "test": {
+          "Center": 644,
+          "Donut": 83,
+          "Edge-Loc": 779,
+          "Edge-Ring": 1453,
+          "Loc": 539,
+          "Near-full": 23,
+          "Random": 130,
+          "Scratch": 179,
+          "none": 22114
+        }
+      }
+    },
+    "split_naive": {
+      "split_col": "split_naive",
+      "split_sizes": {
+        "train": 121062,
+        "val": 25941,
+        "test": 25945
+      },
+      "lot_overlaps": {
+        "train_vs_val": 7356,
+        "train_vs_test": 7379,
+        "val_vs_test": 6929
+      },
+      "nontrivial_defect_hash_overlaps": {
+        "train_vs_val": 19,
+        "train_vs_test": 17,
+        "val_vs_test": 4
+      },
+      "total_lot_leak_pairs": 21664,
+      "total_defect_hash_leak_pairs": 40,
+      "class_distribution": {
+        "train": {
+          "Center": 3006,
+          "Donut": 388,
+          "Edge-Loc": 3632,
+          "Edge-Ring": 6776,
+          "Loc": 2515,
+          "Near-full": 104,
+          "Random": 606,
+          "Scratch": 835,
+          "none": 103200
+        },
+        "val": {
+          "Center": 644,
+          "Donut": 83,
+          "Edge-Loc": 778,
+          "Edge-Ring": 1452,
+          "Loc": 539,
+          "Near-full": 22,
+          "Random": 130,
+          "Scratch": 179,
+          "none": 22114
+        },
+        "test": {
+          "Center": 644,
+          "Donut": 84,
+          "Edge-Loc": 779,
+          "Edge-Ring": 1452,
+          "Loc": 539,
+          "Near-full": 23,
+          "Random": 130,
+          "Scratch": 179,
+          "none": 22115
+        }
+      }
+    }
+  }
+}
