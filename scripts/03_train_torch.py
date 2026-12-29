@@ -211,16 +211,20 @@ def main() -> None:
         )
 
         model = build_model(exp_cfg["arch"], in_channels=in_ch, num_classes=len(CANONICAL_CLASSES))
-        weight_mode = exp_cfg.get("weight_mode", "inv_sqrt")
+        weight_mode = exp_cfg.get("weight_mode", "inv_pow")
         alpha = (
-            compute_class_weights(train_class_counts, mode=weight_mode)
+            compute_class_weights(
+                train_class_counts,
+                mode=weight_mode,
+                power=float(train_cfg.get("weight_power", 0.25)),
+            )
             if weight_mode != "none"
             else None
         )
         criterion = ClassBalancedFocalLoss(
             alpha=alpha,
             gamma=float(exp_cfg.get("focal_gamma", 2.0)),
-            label_smoothing=0.02 if exp_cfg["loss"] == "cb_focal" else 0.0,
+            label_smoothing=0.0,
         )
 
         trained_model, res, _, test_probs = train_torch_classifier(
@@ -230,6 +234,9 @@ def main() -> None:
             val_loader=val_loader,
             test_loader=test_loader,
             device=device,
+            use_coord_channels=use_coord,
+            augment_d4=aug_d4,
+            image_size=int(data_cfg["image_size"]),
             epochs=epochs,
             lr=float(train_cfg["lr"]),
             weight_decay=float(train_cfg["weight_decay"]),

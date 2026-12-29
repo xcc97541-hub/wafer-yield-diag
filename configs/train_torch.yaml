@@ -6,15 +6,16 @@ data:
 
 training:
   seed: 42
-  epochs: 18
-  batch_size: 256
-  eval_batch_size: 512
+  epochs: 16
+  batch_size: 512
+  eval_batch_size: 1024
   num_workers: 4
-  lr: 0.0012
+  lr: 0.002
   weight_decay: 0.01
   patience: 5
   grad_clip_norm: 2.0
-  # Square-root balanced sampler gently boosts rare classes without heavy duplication
+  # Avoid double-weighting: use natural data distribution + single mild inv_pow(0.25) Focal Loss
+  weight_power: 0.25
   sampler_power: 0.35
 
 experiments:
@@ -24,8 +25,8 @@ experiments:
     augment_d4: true
     loss: "cb_focal"
     focal_gamma: 2.0
-    weight_mode: "inv_sqrt"
-    use_sampler: true
+    weight_mode: "inv_pow"
+    use_sampler: false
     benchmark_latency: true
 
   - name: "m1_ablation_no_coord"
@@ -34,8 +35,8 @@ experiments:
     augment_d4: true
     loss: "cb_focal"
     focal_gamma: 2.0
-    weight_mode: "inv_sqrt"
-    use_sampler: true
+    weight_mode: "inv_pow"
+    use_sampler: false
     benchmark_latency: false
 
   - name: "m1_ablation_no_d4"
@@ -44,8 +45,8 @@ experiments:
     augment_d4: false
     loss: "cb_focal"
     focal_gamma: 2.0
-    weight_mode: "inv_sqrt"
-    use_sampler: true
+    weight_mode: "inv_pow"
+    use_sampler: false
     benchmark_latency: false
 
   - name: "m1_ablation_plain_ce"
@@ -64,8 +65,8 @@ experiments:
     augment_d4: true
     loss: "cb_focal"
     focal_gamma: 2.0
-    weight_mode: "inv_sqrt"
-    use_sampler: true
+    weight_mode: "inv_pow"
+    use_sampler: false
     benchmark_latency: true
 
 outputs:

@@ -56,10 +56,11 @@ def test_dataset_d4_and_trainer_smoke(tmp_path) -> None:
 
     ds = WaferMapDataset(maps_u8, labels, use_coord_channels=True, augment_d4=True)
     x0, y0 = ds[0]
-    assert x0.shape == (5, 64, 64)
+    assert x0.shape == (2, 64, 64)
+    assert x0.dtype == torch.uint8
     assert 0 <= y0 < 9
 
-    sampler = build_class_balanced_sampler(labels, power=0.5, seed=42)
+    sampler = build_class_balanced_sampler(labels, power=0.35, seed=42)
     loader = DataLoader(ds, batch_size=12, sampler=sampler)
     eval_loader = DataLoader(
         WaferMapDataset(maps_u8, labels, use_coord_channels=True, augment_d4=False),
@@ -74,6 +75,9 @@ def test_dataset_d4_and_trainer_smoke(tmp_path) -> None:
         val_loader=eval_loader,
         test_loader=eval_loader,
         device=torch.device("cpu"),
+        use_coord_channels=True,
+        augment_d4=True,
+        image_size=64,
         epochs=1,
         checkpoint_path=tmp_path / "smoke.pt",
         exp_name="smoke_m1",

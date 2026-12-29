@@ -10,20 +10,25 @@ import torch.nn.functional as F
 
 def compute_class_weights(
     class_counts: np.ndarray,
-    mode: str = "effective_num",
+    mode: str = "inv_pow",
     beta: float = 0.999,
+    power: float = 0.25,
 ) -> torch.Tensor:
     """Compute normalized per-class weights from training class frequencies.
 
     Modes:
       - ``none``: uniform weights (all 1.0)
-      - ``inv_sqrt``: ``w_c ∝ 1 / sqrt(N_c)`` (stable on 1000:1 long-tail)
+      - ``inv_pow``: ``w_c ∝ N_c^{-power}`` (default ``power=0.25`` gives ~5.6x boost
+        at 1000:1 imbalance without collapsing majority-class precision or ECE)
+      - ``inv_sqrt``: ``w_c ∝ N_c^{-0.5}``
       - ``effective_num``: Cui et al. (CVPR 2019), ``w_c = (1 - beta) / (1 - beta^N_c)``
     """
     counts = np.asarray(class_counts, dtype=np.float64)
     n_classes = len(counts)
     if mode == "none":
         w = np.ones(n_classes, dtype=np.float64)
+    elif mode == "inv_pow":
+        w = np.power(np.maximum(counts, 1.0), -float(power))
     elif mode == "inv_sqrt":
         w = 1.0 / np.sqrt(np.maximum(counts, 1.0))
     elif mode == "effective_num":
@@ -32,7 +37,6 @@ def compute_class_weights(
     else:
         raise ValueError(f"Unsupported class weight mode: {mode}")
 
-    # Normalize so mean weight across present classes equals 1.0
     present = counts > 0
     if np.any(present):
         w = w / np.mean(w[present])
@@ -63,7 +67,6 @@ class ClassBalancedFocalLoss(nn.Module):
         log_probs = F.log_softmax(logits, dim=-1)
         probs = log_probs.exp()
 
-        # True-class probability for focal modulation
         pt = probs.gather(1, targets.unsqueeze(1)).squeeze(1).clamp(min=1e-7, max=1.0)
         focal_factor = (1.0 - pt).pow(self.gamma) if self.gamma > 0.0 else 1.0
 

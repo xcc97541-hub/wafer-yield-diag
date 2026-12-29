@@ -110,7 +110,9 @@ def run_low_snr_stress_benchmark(
                     preload_to_ram=False,
                 )
                 loader = DataLoader(ds, batch_size=512, shuffle=False, num_workers=2 if device.type == "cuda" else 0)
-                _, probs = predict_proba(model, loader, device)
+                _, probs = predict_proba(
+                    model, loader, device, use_coord_channels=use_coord, image_size=image_size
+                )
                 ev = evaluate_multiclass(y_test, probs)
                 level_res["models"][mname] = {
                     "macro_f1": ev["macro_f1"],

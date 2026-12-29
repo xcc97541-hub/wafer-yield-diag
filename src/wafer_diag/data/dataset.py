@@ -1,4 +1,4 @@
-"""PyTorch Dataset and class-balanced sampler for dual-channel 64x64 wafer maps."""
+"""Fast PyTorch Dataset and GPU-vectorized D4 / CoordConv batch transform."""
 
 from __future__ import annotations
 
@@ -6,19 +6,14 @@ import numpy as np
 import torch
 from torch.utils.data import Dataset, WeightedRandomSampler
 
-from wafer_diag.data.preprocess import apply_d4_transform, make_coord_channels
+from wafer_diag.data.preprocess import make_coord_channels
 
 
 class WaferMapDataset(Dataset):
-    """In-memory or memory-mapped dataset serving ``(C, S, S)`` wafer tensors.
+    """Fast uint8 dataset returning ``(2, S, S)`` uint8 tensors for GPU-side preprocessing.
 
-    Channels:
-      - ``use_coord_channels=False`` -> 2 channels: ``[valid_mask, fail_mask]``
-      - ``use_coord_channels=True``  -> 5 channels: ``[valid_mask, fail_mask, x, y, r]``
-
-    Dihedral group D4 augmentation (4 rotations x 2 reflections) is applied ONLY
-    to the spatial wafer channels BEFORE concatenating the canonical ``(x, y, r)``
-    coordinate grid.
+    Moving float conversion, D4 dihedral augmentation, and static CoordConv
+    ``(x, y, r)`` concatenation to GPU eliminates CPU DataLoader bottlenecks.
     """
 
     def __init__(
@@ -31,46 +26,89 @@ class WaferMapDataset(Dataset):
         preload_to_ram: bool = True,
     ) -> None:
         if indices is not None:
-            self.labels = np.asarray(labels[indices], dtype=np.int64)
+            self.labels = torch.as_tensor(np.asarray(labels[indices], dtype=np.int64))
             if preload_to_ram:
-                self.maps_u8 = np.ascontiguousarray(maps_u8[indices], dtype=np.uint8)
+                self.maps_u8 = torch.from_numpy(
+                    np.ascontiguousarray(maps_u8[indices], dtype=np.uint8)
+                )
                 self._indices = None
             else:
                 self.maps_u8 = maps_u8
                 self._indices = np.asarray(indices, dtype=np.int64)
         else:
-            self.labels = np.asarray(labels, dtype=np.int64)
+            self.labels = torch.as_tensor(np.asarray(labels, dtype=np.int64))
             self.maps_u8 = (
-                np.ascontiguousarray(maps_u8, dtype=np.uint8) if preload_to_ram else maps_u8
+                torch.from_numpy(np.ascontiguousarray(maps_u8, dtype=np.uint8))
+                if preload_to_ram
+                else maps_u8
             )
             self._indices = None
 
         self.use_coord_channels = bool(use_coord_channels)
         self.augment_d4 = bool(augment_d4)
-        target_size = int(maps_u8.shape[-1])
-        self._coords = make_coord_channels(target_size) if self.use_coord_channels else None
+        self.image_size = int(maps_u8.shape[-1])
 
     def __len__(self) -> int:
         return int(len(self.labels))
 
     def __getitem__(self, idx: int) -> tuple[torch.Tensor, int]:
-        raw_idx = int(self._indices[idx]) if self._indices is not None else idx
-        x = self.maps_u8[raw_idx].astype(np.float32) * (1.0 / 255.0)  # (2, S, S)
+        if self._indices is not None:
+            raw = torch.from_numpy(np.asarray(self.maps_u8[int(self._indices[idx])], dtype=np.uint8))
+        elif isinstance(self.maps_u8, torch.Tensor):
+            raw = self.maps_u8[idx]
+        else:
+            raw = torch.from_numpy(np.asarray(self.maps_u8[idx], dtype=np.uint8))
+        return raw, int(self.labels[idx].item())
 
-        if self.augment_d4:
-            k = int(torch.randint(0, 4, (1,)).item())
-            flip_h = bool(torch.randint(0, 2, (1,)).item())
-            x = apply_d4_transform(x, k_rot90=k, flip_h=flip_h)
+
+class BatchWaferPreprocessor:
+    """GPU-vectorized uint8->float32 scaling, D4 symmetry augmentation, and CoordConv append."""
+
+    def __init__(
+        self,
+        image_size: int = 64,
+        use_coord_channels: bool = True,
+        device: torch.device | None = None,
+    ) -> None:
+        self.use_coord_channels = bool(use_coord_channels)
+        self.device = device or torch.device("cpu")
+        if self.use_coord_channels:
+            coords = torch.from_numpy(make_coord_channels(image_size)).unsqueeze(0)  # (1, 3, S, S)
+            self._coords: torch.Tensor | None = coords.to(self.device)
+        else:
+            self._coords = None
+
+    def __call__(self, x_u8: torch.Tensor, augment_d4: bool = False) -> torch.Tensor:
+        x = x_u8.to(self.device, non_blocking=True)
+        if x.dtype == torch.uint8:
+            x = x.float().mul_(1.0 / 255.0)
+        else:
+            x = x.float()
+
+        if augment_d4:
+            bsz = x.shape[0]
+            # Vectorized per-sample dihedral D4 augmentation on GPU (8 orientations)
+            k = torch.randint(0, 4, (bsz,), device=x.device)
+            flip_h = torch.randint(0, 2, (bsz,), device=x.device, dtype=torch.bool)
+            out = x.clone()
+            for r in (1, 2, 3):
+                mask = k == r
+                if mask.any():
+                    out[mask] = torch.rot90(x[mask], k=r, dims=(2, 3))
+            if flip_h.any():
+                out[flip_h] = torch.flip(out[flip_h], dims=(3,))
+            x = out
 
         if self._coords is not None:
-            x = np.concatenate([x, self._coords], axis=0)
+            coords = self._coords.expand(x.shape[0], -1, -1, -1)
+            x = torch.cat([x, coords], dim=1)
 
-        return torch.from_numpy(x), int(self.labels[idx])
+        return x
 
 
 def build_class_balanced_sampler(
-    labels: np.ndarray,
-    power: float = 0.5,
+    labels: np.ndarray | torch.Tensor,
+    power: float = 0.35,
     num_samples: int | None = None,
     seed: int = 42,
 ) -> WeightedRandomSampler:

@@ -12,6 +12,7 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
 
+from wafer_diag.data.dataset import BatchWaferPreprocessor
 from wafer_diag.engine.evaluate import evaluate_multiclass
 
 
@@ -32,16 +33,23 @@ def predict_proba(
     model: nn.Module,
     loader: DataLoader,
     device: torch.device,
+    use_coord_channels: bool = True,
+    image_size: int = 64,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Run inference over a DataLoader and return ``(y_true, probs)``."""
     model.eval()
     amp_dtype = _select_amp_dtype(device)
+    prep = BatchWaferPreprocessor(
+        image_size=image_size, use_coord_channels=use_coord_channels, device=device
+    )
     all_probs: list[np.ndarray] = []
     all_targets: list[np.ndarray] = []
 
-    for x, y in loader:
-        x = x.to(device, non_blocking=True)
-        with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=amp_dtype is not None):
+    for x_raw, y in loader:
+        x = prep(x_raw, augment_d4=False)
+        with torch.amp.autocast(
+            device_type=device.type, dtype=amp_dtype, enabled=amp_dtype is not None
+        ):
             logits = model(x)
         probs = torch.softmax(logits.float(), dim=-1).cpu().numpy()
         all_probs.append(probs)
@@ -74,7 +82,6 @@ def benchmark_inference_latency(
         dev_res: dict[str, float] = {}
 
         for bs in batch_sizes:
-            # Fewer CPU batch=256 iterations to keep benchmark quick (~1s)
             iters = min(n_iters, 10) if (dev.type == "cpu" and bs > 1) else n_iters
             warm = min(n_warmup, 3) if dev.type == "cpu" else n_warmup
             dummy = torch.randn(bs, in_channels, image_size, image_size, device=dev)
@@ -115,10 +122,13 @@ def train_torch_classifier(
     val_loader: DataLoader,
     test_loader: DataLoader,
     device: torch.device,
-    epochs: int = 20,
-    lr: float = 1e-3,
+    use_coord_channels: bool = True,
+    augment_d4: bool = True,
+    image_size: int = 64,
+    epochs: int = 16,
+    lr: float = 2e-3,
     weight_decay: float = 1e-2,
-    patience: int = 6,
+    patience: int = 5,
     grad_clip_norm: float = 2.0,
     checkpoint_path: str | Path | None = None,
     exp_name: str = "torch_model",
@@ -128,6 +138,10 @@ def train_torch_classifier(
     amp_dtype = _select_amp_dtype(device)
     use_scaler = amp_dtype == torch.float16
     scaler = torch.amp.GradScaler("cuda", enabled=use_scaler)
+
+    prep = BatchWaferPreprocessor(
+        image_size=image_size, use_coord_channels=use_coord_channels, device=device
+    )
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
@@ -147,8 +161,8 @@ def train_torch_classifier(
         running_loss = 0.0
         n_seen = 0
 
-        for x, y in train_loader:
-            x = x.to(device, non_blocking=True)
+        for x_raw, y in train_loader:
+            x = prep(x_raw, augment_d4=augment_d4)
             y = y.to(device, non_blocking=True)
 
             optimizer.zero_grad(set_to_none=True)
@@ -176,7 +190,9 @@ def train_torch_classifier(
         scheduler.step()
         train_loss = running_loss / max(n_seen, 1)
 
-        y_val, val_probs = predict_proba(model, val_loader, device)
+        y_val, val_probs = predict_proba(
+            model, val_loader, device, use_coord_channels=use_coord_channels, image_size=image_size
+        )
         val_metrics = evaluate_multiclass(y_val, val_probs)
         val_f1 = float(val_metrics["macro_f1"])
         ep_sec = time.perf_counter() - t_ep0
@@ -195,7 +211,8 @@ def train_torch_classifier(
         print(
             f"[{exp_name}] Epoch {epoch:02d}/{epochs} | loss={train_loss:.4f} | "
             f"val_macro_f1={val_f1:.4f} | val_def8_f1={val_metrics['defect_macro_f1']:.4f} | "
-            f"{ep_sec:.1f}s"
+            f"{ep_sec:.1f}s",
+            flush=True,
         )
 
         if val_f1 > best_val_f1 + 1e-4:
@@ -206,7 +223,10 @@ def train_torch_classifier(
         else:
             no_improve += 1
             if no_improve >= patience:
-                print(f"[{exp_name}] Early stopping at epoch {epoch} (best epoch {best_epoch}).")
+                print(
+                    f"[{exp_name}] Early stopping at epoch {epoch} (best epoch {best_epoch}).",
+                    flush=True,
+                )
                 break
 
     total_train_sec = time.perf_counter() - t_train0
@@ -226,8 +246,12 @@ def train_torch_classifier(
                 ckpt,
             )
 
-    y_val, best_val_probs = predict_proba(model, val_loader, device)
-    y_test, best_test_probs = predict_proba(model, test_loader, device)
+    y_val, best_val_probs = predict_proba(
+        model, val_loader, device, use_coord_channels=use_coord_channels, image_size=image_size
+    )
+    y_test, best_test_probs = predict_proba(
+        model, test_loader, device, use_coord_channels=use_coord_channels, image_size=image_size
+    )
 
     result = {
         "exp_name": exp_name,
