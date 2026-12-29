@@ -1,0 +1,74 @@
+data:
+  meta_parquet: "data/processed/wafer_meta.parquet"
+  maps_2ch_u8: "data/processed/labeled_2ch_64_u8.npy"
+  raw_wafer_ids: "data/processed/raw_labeled/raw_wafer_ids.npy"
+  image_size: 64
+
+training:
+  seed: 42
+  epochs: 18
+  batch_size: 256
+  eval_batch_size: 512
+  num_workers: 4
+  lr: 0.0012
+  weight_decay: 0.01
+  patience: 5
+  grad_clip_norm: 2.0
+  # Square-root balanced sampler gently boosts rare classes without heavy duplication
+  sampler_power: 0.35
+
+experiments:
+  - name: "m1_coord_resnet_full"
+    arch: "coord_resnet"
+    use_coord_channels: true
+    augment_d4: true
+    loss: "cb_focal"
+    focal_gamma: 2.0
+    weight_mode: "inv_sqrt"
+    use_sampler: true
+    benchmark_latency: true
+
+  - name: "m1_ablation_no_coord"
+    arch: "coord_resnet"
+    use_coord_channels: false
+    augment_d4: true
+    loss: "cb_focal"
+    focal_gamma: 2.0
+    weight_mode: "inv_sqrt"
+    use_sampler: true
+    benchmark_latency: false
+
+  - name: "m1_ablation_no_d4"
+    arch: "coord_resnet"
+    use_coord_channels: true
+    augment_d4: false
+    loss: "cb_focal"
+    focal_gamma: 2.0
+    weight_mode: "inv_sqrt"
+    use_sampler: true
+    benchmark_latency: false
+
+  - name: "m1_ablation_plain_ce"
+    arch: "coord_resnet"
+    use_coord_channels: true
+    augment_d4: true
+    loss: "plain_ce"
+    focal_gamma: 0.0
+    weight_mode: "none"
+    use_sampler: false
+    benchmark_latency: false
+
+  - name: "m2_hybrid_vit_full"
+    arch: "hybrid_vit"
+    use_coord_channels: true
+    augment_d4: true
+    loss: "cb_focal"
+    focal_gamma: 2.0
+    weight_mode: "inv_sqrt"
+    use_sampler: true
+    benchmark_latency: true
+
+outputs:
+  metrics_dir: "reports/metrics"
+  predictions_dir: "data/processed/predictions"
+  checkpoint_dir: "checkpoints/torch"
