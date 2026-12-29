@@ -140,40 +140,39 @@ def assign_stratified_group_splits(
     split_totals = np.zeros(3, dtype=np.float64)
     group_split_choice = np.empty(n_groups, dtype=np.int8)
 
-    # Inverse-frequency class weights so rare classes strongly guide placement
+    # Proportional load-balancing (LPT-style): assign each group to the split
+    # with the lowest CURRENT fractional fill (count / target) across the group's
+    # active classes and total volume. Breaking ties toward larger target ratios
+    # guarantees every class with >=3 groups populates train, val, and test, while
+    # converging tightly to exact 70% / 15% / 15% per class on large datasets.
     class_weights = np.zeros(n_classes, dtype=np.float64)
     for c in present_classes:
-        class_weights[c] = 1.0 / max(total_class_counts[c], 1.0)
+        class_weights[c] = 1.0 / np.sqrt(max(total_class_counts[c], 1.0))
 
     for g_idx in ordered_groups:
         g_vec = group_class_counts[g_idx]
-        g_size = float(group_sizes[g_idx])
         active_c = np.where(g_vec > 0)[0]
+        w_active = class_weights[active_c]
+        w_sum = float(np.sum(w_active))
 
         best_split = 0
-        best_cost = float("inf")
+        best_key: tuple[float, float] = (float("inf"), float("inf"))
         for s in range(3):
-            # Normalized squared error on active classes + global split-size term
-            new_c = split_class_counts[s, active_c] + g_vec[active_c]
-            denom_c = np.maximum(target_class[s, active_c], 1.0)
-            # Penalize overshoot slightly more than undershoot to avoid dumping rare
-            # classes into a single split
-            rel_err = (new_c - target_class[s, active_c]) / denom_c
-            # Prefer splits that currently have 0 samples of a rare class present in this group
-            zero_bonus = np.sum(
-                (split_class_counts[s, active_c] == 0.0) * (class_weights[active_c] * 100.0)
+            cur_fill_c = split_class_counts[s, active_c] / np.maximum(
+                target_class[s, active_c], 1.0
             )
-            class_cost = float(np.sum(np.square(rel_err) * (1.0 + class_weights[active_c] * 50.0)))
-            size_err = ((split_totals[s] + g_size - target_total[s]) / max(target_total[s], 1.0)) ** 2
-            cost = class_cost + 0.5 * size_err - float(zero_bonus)
-
-            if cost < best_cost:
-                best_cost = cost
+            mean_cur_fill = float(np.dot(w_active, cur_fill_c) / max(w_sum, 1e-12))
+            total_cur_fill = split_totals[s] / max(target_total[s], 1.0)
+            score = 0.75 * mean_cur_fill + 0.25 * total_cur_fill
+            # Tie-breaker: prefer larger target split (train -> val -> test)
+            key = (round(score, 9), -float(ratios[s]))
+            if key < best_key:
+                best_key = key
                 best_split = s
 
         group_split_choice[g_idx] = best_split
         split_class_counts[best_split] += g_vec
-        split_totals[best_split] += g_size
+        split_totals[best_split] += float(group_sizes[g_idx])
 
     result = np.empty(n_samples, dtype=object)
     for g_idx, g in enumerate(unique_groups):

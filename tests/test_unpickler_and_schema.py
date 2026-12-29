@@ -162,9 +162,13 @@ def test_clean_audit_and_zero_leakage_split(tmp_path: Path) -> None:
     grp = split_report["split_grouped"]
     naive = split_report["split_naive"]
 
-    # Hard guarantees on split_grouped
+    # Hard guarantees on split_grouped (zero leakage + balanced 70/15/15 proportions)
     assert grp["total_lot_leak_pairs"] == 0
     assert grp["total_defect_hash_leak_pairs"] == 0
+    total_clean = sum(grp["split_sizes"].values())
+    assert 0.55 <= grp["split_sizes"]["train"] / total_clean <= 0.82
+    assert 0.08 <= grp["split_sizes"]["val"] / total_clean <= 0.25
+    assert 0.08 <= grp["split_sizes"]["test"] / total_clean <= 0.25
     for split_name in ("train", "val", "test"):
         for cls in CANONICAL_CLASSES:
             assert grp["class_distribution"][split_name][cls] >= 1
