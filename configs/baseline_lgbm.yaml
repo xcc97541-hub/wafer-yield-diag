@@ -1,0 +1,35 @@
+data:
+  processed_dir: "data/processed"
+  meta_parquet: "data/processed/wafer_meta.parquet"
+  raw_labeled_dir: "data/processed/raw_labeled"
+
+features:
+  fft_grid_size: 32
+  n_jobs: -1
+  # Core experiment uses ONLY scale-invariant physics/spectral/morphology features
+  # to avoid dieSize/resolution shortcut learning; shortcut ablation toggles True.
+  include_size_shortcut_features: false
+  cache_path: "data/processed/features_physics_spectral.parquet"
+
+model:
+  seed: 42
+  n_estimators: 1200
+  learning_rate: 0.05
+  num_leaves: 63
+  min_child_samples: 25
+  subsample: 0.8
+  colsample_bytree: 0.8
+  reg_alpha: 0.1
+  reg_lambda: 1.0
+  class_weight: "balanced"
+  early_stopping_rounds: 60
+  n_jobs: -1
+
+experiments:
+  run_naive_leakage_ablation: true
+  run_size_shortcut_ablation: true
+
+outputs:
+  metrics_dir: "reports/metrics"
+  predictions_dir: "data/processed/predictions"
+  checkpoint_dir: "checkpoints/m0_lgbm"

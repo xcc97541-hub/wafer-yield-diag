@@ -1,0 +1,39 @@
+dataset:
+  name: "WM-811K"
+  hf_repo_id: "lslattery/wafer-defect-detection"
+  hf_filename: "LSWMD.pkl"
+  kaggle_handle: "qingyi/wm811k-wafer-map"
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+
+cleaning:
+  min_valid_dies: 1
+  min_side_px: 5
+  canonical_classes:
+    - "Center"
+    - "Donut"
+    - "Edge-Loc"
+    - "Edge-Ring"
+    - "Loc"
+    - "Near-full"
+    - "Random"
+    - "Scratch"
+    - "none"
+
+split:
+  seed: 42
+  train_ratio: 0.70
+  val_ratio: 0.15
+  test_ratio: 0.15
+  # Non-trivial defect maps (failureType != 'none' and n_fail >= 3) sharing an
+  # exact bitmap hash across lots are merged into the same leak_group_id so they
+  # can never leak across train/val/test.
+  min_fail_for_hash_grouping: 3
+
+preprocess:
+  target_size: 64
+  noise_levels: [0.0, 0.05, 0.10, 0.20]
+
+reports:
+  metrics_dir: "reports/metrics"
+  figures_dir: "reports/figures"

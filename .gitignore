@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Raw & processed datasets (reproducible via scripts/01_prepare_data.py)
+/data/
+*.pkl
+*.parquet
+*.npz
+*.npy
+*.duckdb
+*.duckdb.wal
+
+# Model weights & temporary logs
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.lgb
+.ipynb_checkpoints/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
