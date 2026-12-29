@@ -8,7 +8,7 @@ import pytest
 torch = pytest.importorskip("torch")
 from torch.utils.data import DataLoader  # noqa: E402
 
-from wafer_diag.data.dataset import WaferMapDataset, build_class_balanced_sampler  # noqa: E402
+from wafer_diag.data.dataset import FastTensorLoader, WaferMapDataset, build_class_balanced_sampler  # noqa: E402
 from wafer_diag.engine.trainer import count_parameters, train_torch_classifier  # noqa: E402
 from wafer_diag.models.coord_resnet import CoordResNetSE  # noqa: E402
 from wafer_diag.models.hybrid_vit import HybridWaferViT  # noqa: E402
@@ -85,3 +85,9 @@ def test_dataset_d4_and_trainer_smoke(tmp_path) -> None:
     assert (tmp_path / "smoke.pt").exists()
     assert res["epochs_ran"] == 1
     assert "macro_f1" in res["test"]
+
+    # Also verify zero-IPC FastTensorLoader iteration
+    fast_loader = FastTensorLoader(maps_u8, labels, batch_size=12, shuffle=True, seed=42)
+    bx, by = next(iter(fast_loader))
+    assert bx.shape == (12, 2, 64, 64)
+    assert by.shape == (12,)

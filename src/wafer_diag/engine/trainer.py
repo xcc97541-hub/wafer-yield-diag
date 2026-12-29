@@ -53,7 +53,7 @@ def predict_proba(
             logits = model(x)
         probs = torch.softmax(logits.float(), dim=-1).cpu().numpy()
         all_probs.append(probs)
-        all_targets.append(y.numpy())
+        all_targets.append(y.detach().cpu().numpy())
 
     return np.concatenate(all_targets, axis=0), np.concatenate(all_probs, axis=0)
 

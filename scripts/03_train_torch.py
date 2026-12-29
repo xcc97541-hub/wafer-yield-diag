@@ -12,7 +12,7 @@ import pandas as pd
 import torch
 from torch.utils.data import DataLoader
 
-from wafer_diag.data.dataset import WaferMapDataset, build_class_balanced_sampler
+from wafer_diag.data.dataset import FastTensorLoader, WaferMapDataset, build_class_balanced_sampler
 from wafer_diag.data.ingest import CANONICAL_CLASSES
 from wafer_diag.engine.trainer import benchmark_inference_latency, train_torch_classifier
 from wafer_diag.models.coord_resnet import CoordResNetSE
@@ -104,8 +104,11 @@ def main() -> None:
     set_global_seed(seed)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if device.type == "cuda":
+        torch.backends.cudnn.benchmark = True
+        torch.set_float32_matmul_precision("high")
     gpu_name = torch.cuda.get_device_name(0) if device.type == "cuda" else "CPU"
-    print(f"Running Day 3 PyTorch training on device={device} ({gpu_name})")
+    print(f"Running Day 3 PyTorch training on device={device} ({gpu_name})", flush=True)
 
     # Align wafer_meta.parquet with labeled_2ch_64_u8.npy ordering via raw_wafer_ids.npy
     meta_df = pd.read_parquet(data_cfg["meta_parquet"])
@@ -150,29 +153,46 @@ def main() -> None:
     num_workers = int(train_cfg.get("num_workers", 4)) if device.type == "cuda" else 0
     pin_memory = device.type == "cuda"
 
+    # Preload compact uint8 splits once onto GPU VRAM (1.41 GB total) to eliminate
+    # DataLoader worker/IPC overhead across all ablation experiments.
+    print("Preloading uint8 train/val/test tensors onto target device ...", flush=True)
+    train_x_dev = torch.as_tensor(
+        np.ascontiguousarray(maps_u8[train_idx], dtype=np.uint8), dtype=torch.uint8, device=device
+    )
+    train_y_dev = torch.as_tensor(labels[train_idx], dtype=torch.long, device=device)
+    val_loader = FastTensorLoader(
+        maps_u8[val_idx],
+        labels[val_idx],
+        batch_size=int(train_cfg["eval_batch_size"]),
+        shuffle=False,
+        device=device,
+        seed=seed,
+    )
+    test_loader = FastTensorLoader(
+        maps_u8[test_idx],
+        labels[test_idx],
+        batch_size=int(train_cfg["eval_batch_size"]),
+        shuffle=False,
+        device=device,
+        seed=seed,
+    )
+
     for exp_cfg in cfg["experiments"]:
         exp_name = exp_cfg["name"]
         if only_set is not None and exp_name not in only_set:
             continue
 
-        print(f"\n================ Starting {exp_name} ================")
+        print(f"\n================ Starting {exp_name} ================", flush=True)
         set_global_seed(seed)
 
         use_coord = bool(exp_cfg["use_coord_channels"])
         aug_d4 = bool(exp_cfg["augment_d4"])
         in_ch = 5 if use_coord else 2
 
-        train_ds = WaferMapDataset(
-            maps_u8, labels, train_idx, use_coord_channels=use_coord, augment_d4=aug_d4
-        )
-        val_ds = WaferMapDataset(
-            maps_u8, labels, val_idx, use_coord_channels=use_coord, augment_d4=False
-        )
-        test_ds = WaferMapDataset(
-            maps_u8, labels, test_idx, use_coord_channels=use_coord, augment_d4=False
-        )
-
-        if exp_cfg.get("use_sampler", True):
+        if exp_cfg.get("use_sampler", False):
+            train_ds = WaferMapDataset(
+                maps_u8, labels, train_idx, use_coord_channels=use_coord, augment_d4=aug_d4
+            )
             sampler = build_class_balanced_sampler(
                 train_ds.labels,
                 power=float(train_cfg.get("sampler_power", 0.35)),
@@ -187,28 +207,14 @@ def main() -> None:
                 drop_last=False,
             )
         else:
-            train_loader = DataLoader(
-                train_ds,
+            train_loader = FastTensorLoader(
+                train_x_dev,
+                train_y_dev,
                 batch_size=int(train_cfg["batch_size"]),
                 shuffle=True,
-                num_workers=num_workers,
-                pin_memory=pin_memory,
+                device=device,
+                seed=seed,
             )
-
-        val_loader = DataLoader(
-            val_ds,
-            batch_size=int(train_cfg["eval_batch_size"]),
-            shuffle=False,
-            num_workers=num_workers,
-            pin_memory=pin_memory,
-        )
-        test_loader = DataLoader(
-            test_ds,
-            batch_size=int(train_cfg["eval_batch_size"]),
-            shuffle=False,
-            num_workers=num_workers,
-            pin_memory=pin_memory,
-        )
 
         model = build_model(exp_cfg["arch"], in_channels=in_ch, num_classes=len(CANONICAL_CLASSES))
         weight_mode = exp_cfg.get("weight_mode", "inv_pow")
